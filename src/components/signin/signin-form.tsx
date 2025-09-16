@@ -1,0 +1,254 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useActionState, useEffect, useState } from 'react';
+
+import { signinAction, type SigninState } from '@/app/actions/signinActions';
+import { useFlashMessage } from '@/hooks/useFlashMessage';
+import { Button } from '@/shared/components/ui/button';
+import { Card, CardContent } from '@/shared/components/ui/card';
+import { Input } from '@/shared/components/ui/input';
+import { Label } from '@/shared/components/ui/label';
+import { useAuthStore } from '@/stores/authStore';
+
+export function SigninForm() {
+  const router = useRouter();
+  const [state, formAction, isPending] = useActionState<SigninState, FormData>(
+    signinAction,
+    null
+  );
+
+  const [oauthLoading, setOauthLoading] = useState<'google' | 'naver' | null>(
+    null
+  );
+
+  const { login, setLoading } = useAuthStore();
+
+  useFlashMessage();
+
+  // 일반 로그인 성공 처리
+  useEffect(() => {
+    if (state?.success && state.userData) {
+      const { userData } = state;
+
+      // Zustand 스토어에 사용자 정보 저장 (토큰은 별도 처리)
+      login(
+        {
+          userId: userData.userId,
+          email: userData.email || '',
+          nickname: userData.nickname,
+          userImg: userData.userImg,
+        },
+        {
+          accessToken: '', // 일반 로그인에서는 별도 토큰 처리 필요
+          refreshToken: '',
+        }
+      );
+
+      router.push('/'); // 홈으로 리다이렉트
+    }
+  }, [state, login, router]);
+
+  // OAuth 로그인 처리
+  const handleOAuthSignIn = async (provider: 'google' | 'naver') => {
+    setOauthLoading(provider);
+    setLoading(true);
+
+    try {
+      // Mock API 엔드포인트 호출
+      const response = await fetch(`/api/v1/account/oauth/${provider}`, {
+        method: 'GET',
+        credentials: 'include', // 쿠키 포함
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+
+        // OAuth 응답에서 토큰과 사용자 정보 분리
+        const userData = {
+          userId: data.userId || 'oauth-user', // Mock이므로 임시 ID
+          email: data.email,
+          nickname: data.nickname,
+          userImg: data.userImg,
+          provider: data.provider,
+        };
+
+        const tokens = {
+          accessToken: data.accessToken,
+          refreshToken: '', // 리프레시 토큰은 쿠키에서 처리됨
+        };
+
+        // Zustand 스토어에 저장
+        login(userData, tokens);
+
+        // 성공 메시지 표시
+        document.cookie = `flash-message=${encodeURIComponent(
+          JSON.stringify({
+            type: 'success',
+            message: `${provider} 로그인 성공!`,
+            description: `환영합니다, ${userData.nickname}님!`,
+          })
+        )}; path=/; max-age=5`;
+
+        router.push('/'); // 홈으로 리다이렉트
+      } else {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'OAuth 로그인 실패');
+      }
+    } catch (error) {
+      console.error(`${provider} OAuth error:`, error);
+
+      // 에러 메시지 표시
+      document.cookie = `flash-message=${encodeURIComponent(
+        JSON.stringify({
+          type: 'error',
+          message: 'OAuth 로그인 실패',
+          description:
+            error instanceof Error ? error.message : '다시 시도해주세요.',
+        })
+      )}; path=/; max-age=5`;
+    } finally {
+      setOauthLoading(null);
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="w-full max-w-md space-y-6">
+      {/* 로그인 헤더 */}
+      <div className="text-center">
+        <h2 className="text-2xl font-bold">로그인</h2>
+      </div>
+
+      {/* 이메일/비밀번호 로그인 */}
+      <Card>
+        <CardContent className="pt-6">
+          <form action={formAction} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="email">이메일</Label>
+              <Input
+                id="email"
+                name="email"
+                type="email"
+                placeholder="이메일을 입력하세요"
+                required
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="password">비밀번호</Label>
+              <Input
+                id="password"
+                name="password"
+                type="password"
+                placeholder="비밀번호를 입력하세요"
+                required
+              />
+            </div>
+
+            {state?.error && (
+              <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-600">
+                {state.error}
+              </div>
+            )}
+
+            <Button type="submit" className="w-full" disabled={isPending}>
+              {isPending ? '로그인 중...' : '로그인'}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      {/* 구분선 */}
+      <div className="relative">
+        <div className="absolute inset-0 flex items-center">
+          <span className="w-full border-t" />
+        </div>
+        <div className="relative flex justify-center text-xs uppercase">
+          <span className="bg-white px-2 text-gray-500">또는</span>
+        </div>
+      </div>
+
+      {/* 간편 로그인 섹션 */}
+      <Card>
+        <CardContent className="pt-6">
+          <div className="mb-4 text-center">
+            <h3 className="font-semibold text-gray-900">간편 로그인</h3>
+            <p className="mt-1 text-sm text-gray-500">
+              소셜 계정으로 빠르게 로그인하세요
+            </p>
+          </div>
+
+          <div className="space-y-3">
+            {/* 구글 로그인 버튼 */}
+            <Button
+              type="button"
+              variant="outline"
+              className="flex h-12 w-full items-center justify-center gap-3"
+              onClick={() => handleOAuthSignIn('google')}
+              disabled={oauthLoading !== null}
+            >
+              {oauthLoading === 'google' ? (
+                <div className="h-5 w-5 animate-spin rounded-full border-2 border-gray-300 border-t-blue-600" />
+              ) : (
+                <svg className="h-5 w-5" viewBox="0 0 24 24">
+                  <path
+                    fill="#4285F4"
+                    d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+                  />
+                </svg>
+              )}
+              {oauthLoading === 'google' ? '처리 중...' : '구글로 계속하기'}
+            </Button>
+
+            {/* 네이버 로그인 버튼 */}
+            <Button
+              type="button"
+              className="flex h-12 w-full items-center justify-center gap-3 bg-[#03C75A] text-white hover:bg-[#02B351]"
+              onClick={() => handleOAuthSignIn('naver')}
+              disabled={oauthLoading !== null}
+            >
+              {oauthLoading === 'naver' ? (
+                <div className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+              ) : (
+                <svg
+                  className="h-5 w-5"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                >
+                  <path d="M16.273 12.845 7.376 0H0v24h7.726V11.156L16.624 24H24V0h-7.727v12.845Z" />
+                </svg>
+              )}
+              {oauthLoading === 'naver' ? '처리 중...' : '네이버로 계속하기'}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* 회원가입 링크 */}
+      <div className="text-center">
+        <p className="text-sm text-gray-600">
+          계정이 없으신가요?{' '}
+          <a
+            href="/signup"
+            className="font-medium text-blue-600 hover:underline"
+          >
+            회원가입
+          </a>
+        </p>
+      </div>
+    </div>
+  );
+}

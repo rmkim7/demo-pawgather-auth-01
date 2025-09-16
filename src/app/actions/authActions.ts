@@ -1,0 +1,223 @@
+'use server';
+
+import { z } from 'zod';
+
+import { supabaseBackend } from '@/lib/utils/supabase-backend';
+import {
+  emailSchema,
+  nicknameSchema,
+  signupSchema,
+} from '@/lib/validations/schemas';
+
+// 타입 정의
+export type EmailCheckResult = {
+  success: boolean;
+  message?: string;
+  errors?: {
+    email?: string[];
+  };
+};
+
+export type NicknameCheckResult = {
+  success: boolean;
+  message?: string;
+  errors?: {
+    nickname?: string[];
+  };
+};
+
+export type SignupResult = {
+  success: boolean;
+  message?: string;
+  userData?: {
+    email: string;
+    nickname: string;
+  };
+  errors?: {
+    email?: string[];
+    nickname?: string[];
+    password?: string[];
+    confirmPassword?: string[];
+  };
+};
+
+// 이메일 중복 체크 Server Action
+export async function checkEmailAction(
+  prevState: EmailCheckResult | undefined,
+  formData: FormData
+): Promise<EmailCheckResult> {
+  try {
+    const validatedFields = emailSchema.safeParse({
+      email: formData.get('email'),
+    });
+
+    if (!validatedFields.success) {
+      const flattenErrors = z.flattenError(validatedFields.error);
+      return {
+        success: false,
+        errors: flattenErrors.fieldErrors,
+      };
+    }
+
+    const { email } = validatedFields.data;
+
+    // backend_compat.users 테이블에서 중복 체크
+    const { data } = await supabaseBackend
+      .from('users')
+      .select('email')
+      .eq('email', email)
+      .single();
+
+    if (data) {
+      return {
+        success: false,
+        errors: { email: ['이미 존재하는 이메일입니다.'] },
+      };
+    }
+
+    return {
+      success: true,
+      message: '사용 가능한 이메일입니다.',
+    };
+  } catch (error) {
+    console.error('Email check error:', error);
+    return {
+      success: false,
+      message: '서버 오류가 발생했습니다.',
+    };
+  }
+}
+
+// 닉네임 중복 체크 Server Action
+export async function checkNicknameAction(
+  prevState: NicknameCheckResult | undefined,
+  formData: FormData
+): Promise<NicknameCheckResult> {
+  try {
+    const validatedFields = nicknameSchema.safeParse({
+      nickname: formData.get('nickname'),
+    });
+
+    if (!validatedFields.success) {
+      const flattenErrors = z.flattenError(validatedFields.error);
+      return {
+        success: false,
+        errors: flattenErrors.fieldErrors,
+      };
+    }
+
+    const { nickname } = validatedFields.data;
+
+    // backend_compat.users 테이블에서 중복 체크
+    const { data } = await supabaseBackend
+      .from('users')
+      .select('nick_name')
+      .eq('nick_name', nickname)
+      .single();
+
+    if (data) {
+      return {
+        success: false,
+        errors: { nickname: ['이미 존재하는 닉네임입니다.'] },
+      };
+    }
+
+    return {
+      success: true,
+      message: '사용 가능한 닉네임입니다.',
+    };
+  } catch (error) {
+    console.error('Nickname check error:', error);
+    return {
+      success: false,
+      message: '서버 오류가 발생했습니다.',
+    };
+  }
+}
+
+// 회원가입 Server Action (수동 로그인)
+export async function signupAction(
+  prevState: SignupResult | undefined,
+  formData: FormData
+): Promise<SignupResult> {
+  try {
+    const validatedFields = signupSchema.safeParse({
+      email: formData.get('email'),
+      nickname: formData.get('nickname'),
+      password: formData.get('password'),
+      confirmPassword: formData.get('confirmPassword'),
+    });
+
+    if (!validatedFields.success) {
+      const flattenErrors = z.flattenError(validatedFields.error);
+      return {
+        success: false,
+        errors: flattenErrors.fieldErrors,
+      };
+    }
+
+    const { email, nickname, password } = validatedFields.data;
+
+    // 1. 이메일 중복 재확인
+    const { data: existingUser } = await supabaseBackend
+      .from('users')
+      .select('email')
+      .eq('email', email)
+      .single();
+
+    if (existingUser) {
+      return {
+        success: false,
+        errors: { email: ['이미 가입된 계정입니다.'] },
+      };
+    }
+
+    // 2. 닉네임 중복 재확인
+    const { data: existingNickname } = await supabaseBackend
+      .from('users')
+      .select('nick_name')
+      .eq('nick_name', nickname)
+      .single();
+
+    if (existingNickname) {
+      return {
+        success: false,
+        errors: { nickname: ['이미 존재하는 닉네임입니다.'] },
+      };
+    }
+
+    // 3. 사용자 생성
+    const { error } = await supabaseBackend.from('users').insert({
+      email,
+      password: password,
+      nick_name: nickname,
+      user_created_at: new Date().toISOString(),
+      user_updated_at: new Date().toISOString(),
+      status: 'active',
+      role: 'user',
+    });
+
+    if (error) {
+      console.error('User creation error:', error);
+      return {
+        success: false,
+        message: '회원가입 중 오류가 발생했습니다.',
+      };
+    }
+
+    return {
+      success: true,
+      message: '회원가입이 완료되었습니다.',
+      userData: {
+        email,
+        nickname,
+      },
+    };
+  } catch (error) {
+    console.error('Signup action error:', error);
+    return {
+      success: false,
+      message: '서버 오류가 발생했습니다.',
+    };
+  }
+}
