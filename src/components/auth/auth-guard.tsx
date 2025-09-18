@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import React, { useEffect, useState } from 'react';
 
-import { useAuthStore, useTokenRefresh } from '@/stores/authStore';
+import { useAuthStore } from '@/stores/auth-store';
 
 interface AuthGuardProps {
   children: React.ReactNode;
@@ -15,9 +15,6 @@ export function AuthGuard({ children, requireAuth = true }: AuthGuardProps) {
   const { isAuthenticated, isLoading, refreshTokens, setLoading } =
     useAuthStore();
   const [isInitialized, setIsInitialized] = useState(false);
-
-  // 자동 토큰 갱신 활성화
-  useTokenRefresh();
 
   useEffect(() => {
     const initializeAuth = async () => {
@@ -48,6 +45,11 @@ export function AuthGuard({ children, requireAuth = true }: AuthGuardProps) {
         <div className="text-center">
           <div className="mx-auto mb-2 h-8 w-8 animate-spin rounded-full border-4 border-gray-300 border-t-blue-600" />
           <p>로딩 중...</p>
+          {requireAuth && (
+            <p className="mt-2 text-sm text-gray-600">
+              로그인이 필요한 페이지입니다.
+            </p>
+          )}
         </div>
       </div>
     );

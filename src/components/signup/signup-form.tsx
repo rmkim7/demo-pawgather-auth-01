@@ -6,7 +6,7 @@ import React, { useCallback, useEffect, useState, useTransition } from 'react';
 import { useActionState } from 'react';
 import { useForm } from 'react-hook-form';
 
-import { checkNicknameAction, signupAction } from '@/app/actions/authActions';
+import { checkNicknameAction, signupAction } from '@/app/actions/auth-actions';
 import { type SignupFormData, signupSchema } from '@/lib/validations/schemas';
 import { Button } from '@/shared/components/ui/button';
 import {

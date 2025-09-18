@@ -3,13 +3,13 @@
 import { useRouter } from 'next/navigation';
 import { useActionState, useEffect, useState } from 'react';
 
-import { signinAction, type SigninState } from '@/app/actions/signinActions';
-import { useFlashMessage } from '@/hooks/useFlashMessage';
+import { signinAction, type SigninState } from '@/app/actions/signin-actions';
+import { useFlashMessage } from '@/hooks/use-flash-message';
 import { Button } from '@/shared/components/ui/button';
 import { Card, CardContent } from '@/shared/components/ui/card';
 import { Input } from '@/shared/components/ui/input';
 import { Label } from '@/shared/components/ui/label';
-import { useAuthStore } from '@/stores/authStore';
+import { useAuthStore } from '@/stores/auth-store';
 
 export function SigninForm() {
   const router = useRouter();

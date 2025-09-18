@@ -5,7 +5,7 @@ import React, { useCallback, useEffect, useRef } from 'react';
 import { useActionState } from 'react';
 import { useForm } from 'react-hook-form';
 
-import { checkEmailAction } from '@/app/actions/authActions';
+import { checkEmailAction } from '@/app/actions/auth-actions';
 import { type EmailFormData, emailSchema } from '@/lib/validations/schemas';
 import { Button } from '@/shared/components/ui/button';
 import {
