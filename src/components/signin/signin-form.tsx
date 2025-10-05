@@ -1,10 +1,9 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useActionState, useEffect, useState } from 'react';
+import { useActionState, useEffect } from 'react';
 
-import { signinAction, type SigninState } from '@/app/actions/signin-actions';
-import { useFlashMessage } from '@/hooks/use-flash-message';
+import { oauthSigninAction, signinAction } from '@/app/actions/signin-actions';
 import { Button } from '@/shared/components/ui/button';
 import { Card, CardContent } from '@/shared/components/ui/card';
 import { Input } from '@/shared/components/ui/input';
@@ -13,105 +12,95 @@ import { useAuthStore } from '@/stores/auth-store';
 
 export function SigninForm() {
   const router = useRouter();
-  const [state, formAction, isPending] = useActionState<SigninState, FormData>(
-    signinAction,
-    null
-  );
-
-  const [oauthLoading, setOauthLoading] = useState<'google' | 'naver' | null>(
-    null
-  );
 
   const { login, setLoading } = useAuthStore();
 
-  useFlashMessage();
+  const [emailState, emailAction, emailPending] = useActionState(
+    signinAction,
+    null
+  );
+  const [googleState, googleAction, googlePending] = useActionState(
+    oauthSigninAction,
+    null
+  );
+  const [naverState, naverAction, naverPending] = useActionState(
+    oauthSigninAction,
+    null
+  );
 
-  // 일반 로그인 성공 처리
+  // 전역 로딩 상태 동기화
   useEffect(() => {
-    if (state?.success && state.userData) {
-      const { userData } = state;
+    const isAnyLoading = emailPending || googlePending || naverPending;
+    setLoading(isAnyLoading);
+  }, [emailPending, googlePending, naverPending, setLoading]);
+
+  // 이메일 로그인 성공 처리
+  useEffect(() => {
+    if (emailState?.success && emailState.userData) {
+      const { userData } = emailState;
 
       // Zustand 스토어에 사용자 정보 저장 (토큰은 별도 처리)
       login(
         {
           userId: userData.userId,
           email: userData.email || '',
-          nickname: userData.nickname,
+          nickname: userData.nickName,
           userImg: userData.userImg,
+          provider: userData.provider,
         },
         {
-          accessToken: '', // 일반 로그인에서는 별도 토큰 처리 필요
+          accessToken: userData.accessToken || '',
           refreshToken: '',
         }
       );
 
       router.push('/'); // 홈으로 리다이렉트
     }
-  }, [state, login, router]);
+  }, [emailState, login, router]);
 
-  // OAuth 로그인 처리
-  const handleOAuthSignIn = async (provider: 'google' | 'naver') => {
-    setOauthLoading(provider);
-    setLoading(true);
+  // 구글 OAuth 로그인 성공 처리
+  useEffect(() => {
+    if (googleState?.success && googleState.userData) {
+      const { userData } = googleState;
 
-    try {
-      // Mock API 엔드포인트 호출
-      const response = await fetch(`/api/v1/account/oauth/${provider}`, {
-        method: 'GET',
-        credentials: 'include', // 쿠키 포함
-      });
+      login(
+        {
+          userId: userData.userId,
+          email: userData.email || '',
+          nickname: userData.nickName,
+          userImg: userData.userImg,
+          provider: userData.provider,
+        },
+        {
+          accessToken: userData.accessToken || '',
+          refreshToken: '',
+        }
+      );
 
-      if (response.ok) {
-        const data = await response.json();
-
-        // OAuth 응답에서 토큰과 사용자 정보 분리
-        const userData = {
-          userId: data.userId || 'oauth-user', // Mock이므로 임시 ID
-          email: data.email,
-          nickname: data.nickname,
-          userImg: data.userImg,
-          provider: data.provider,
-        };
-
-        const tokens = {
-          accessToken: data.accessToken,
-          refreshToken: '', // 리프레시 토큰은 쿠키에서 처리됨
-        };
-
-        // Zustand 스토어에 저장
-        login(userData, tokens);
-
-        // 성공 메시지 표시
-        document.cookie = `flash-message=${encodeURIComponent(
-          JSON.stringify({
-            type: 'success',
-            message: `${provider} 로그인 성공!`,
-            description: `환영합니다, ${userData.nickname}님!`,
-          })
-        )}; path=/; max-age=5`;
-
-        router.push('/'); // 홈으로 리다이렉트
-      } else {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'OAuth 로그인 실패');
-      }
-    } catch (error) {
-      console.error(`${provider} OAuth error:`, error);
-
-      // 에러 메시지 표시
-      document.cookie = `flash-message=${encodeURIComponent(
-        JSON.stringify({
-          type: 'error',
-          message: 'OAuth 로그인 실패',
-          description:
-            error instanceof Error ? error.message : '다시 시도해주세요.',
-        })
-      )}; path=/; max-age=5`;
-    } finally {
-      setOauthLoading(null);
-      setLoading(false);
     }
-  };
+  }, [googleState, login, router]);
+
+  // 네이버 OAuth 로그인 성공 처리
+  useEffect(() => {
+    if (naverState?.success && naverState.userData) {
+      const { userData } = naverState;
+
+      login(
+        {
+          userId: userData.userId,
+          email: userData.email || '',
+          nickname: userData.nickName,
+          userImg: userData.userImg,
+          provider: userData.provider,
+        },
+        {
+          accessToken: userData.accessToken || '',
+          refreshToken: '',
+        }
+      );
+
+    }
+  }, [naverState, login, router]);
 
   return (
     <div className="w-full max-w-md space-y-6">
@@ -123,7 +112,7 @@ export function SigninForm() {
       {/* 이메일/비밀번호 로그인 */}
       <Card>
         <CardContent className="pt-6">
-          <form action={formAction} className="space-y-4">
+          <form action={emailAction} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="email">이메일</Label>
               <Input
@@ -146,14 +135,14 @@ export function SigninForm() {
               />
             </div>
 
-            {state?.error && (
+            {emailState?.error && (
               <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-600">
-                {state.error}
+                {emailState.error}
               </div>
             )}
 
-            <Button type="submit" className="w-full" disabled={isPending}>
-              {isPending ? '로그인 중...' : '로그인'}
+            <Button type="submit" className="w-full" disabled={emailPending}>
+              {emailPending ? '로그인 중...' : '로그인'}
             </Button>
           </form>
         </CardContent>
@@ -181,14 +170,22 @@ export function SigninForm() {
 
           <div className="space-y-3">
             {/* 구글 로그인 버튼 */}
+            <form action={googleAction}>
+              <input type="hidden" name="provider" value="google" />
+
+              {googleState?.error && (
+                <div className="mb-2 text-sm text-red-600">
+                  {googleState.error}
+                </div>
+              )}
+
             <Button
-              type="button"
+                type="submit"
               variant="outline"
               className="flex h-12 w-full items-center justify-center gap-3"
-              onClick={() => handleOAuthSignIn('google')}
-              disabled={oauthLoading !== null}
+                disabled={googlePending}
             >
-              {oauthLoading === 'google' ? (
+                {googlePending ? (
                 <div className="h-5 w-5 animate-spin rounded-full border-2 border-gray-300 border-t-blue-600" />
               ) : (
                 <svg className="h-5 w-5" viewBox="0 0 24 24">
@@ -210,17 +207,27 @@ export function SigninForm() {
                   />
                 </svg>
               )}
-              {oauthLoading === 'google' ? '처리 중...' : '구글로 계속하기'}
+                {googlePending ? '처리 중...' : '구글로 계속하기'}
             </Button>
+            </form>
 
             {/* 네이버 로그인 버튼 */}
+            <form action={naverAction}>
+              <input type="hidden" name="provider" value="naver" />
+
+              {naverState?.error && (
+                <div className="mb-2 text-sm text-red-600">
+                  {naverState.error}
+                </div>
+              )}
+
             <Button
-              type="button"
+                type="submit"
+                variant="outline"
               className="flex h-12 w-full items-center justify-center gap-3 bg-[#03C75A] text-white hover:bg-[#02B351]"
-              onClick={() => handleOAuthSignIn('naver')}
-              disabled={oauthLoading !== null}
+                disabled={naverPending}
             >
-              {oauthLoading === 'naver' ? (
+                {naverPending ? (
                 <div className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
               ) : (
                 <svg
@@ -231,8 +238,9 @@ export function SigninForm() {
                   <path d="M16.273 12.845 7.376 0H0v24h7.726V11.156L16.624 24H24V0h-7.727v12.845Z" />
                 </svg>
               )}
-              {oauthLoading === 'naver' ? '처리 중...' : '네이버로 계속하기'}
+                {naverPending ? '처리 중...' : '네이버로 계속하기'}
             </Button>
+            </form>
           </div>
         </CardContent>
       </Card>

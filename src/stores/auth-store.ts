@@ -79,7 +79,7 @@ export const useAuthStore = create<AuthState>()(
         });
       },
 
-      // 토큰 갱신 함수 - 백엔드 API와 동일한 엔드포인트 사용
+      // 토큰 갱신 함수
       refreshTokens: async () => {
         try {
           const response = await fetch('/api/v1/refresh', {
@@ -155,6 +155,7 @@ export const useAuthStore = create<AuthState>()(
 
         switch (error.code) {
           case 'INVALID_BEARER':
+          case 'INVALID_PASSWORD':
             console.log('🔴 INVALID_BEARER: 다시 로그인 필요');
             // 플래시 메시지 표시
             if (typeof document !== 'undefined') {
@@ -167,7 +168,7 @@ export const useAuthStore = create<AuthState>()(
               )}; path=/; max-age=5`;
             }
             get().logout();
-            // 로그인 페이지로 리다이렉트 (필요시)
+            // 로그인 페이지로 리다이렉트
             if (typeof window !== 'undefined') {
               window.location.href = '/signin';
             }
@@ -224,6 +225,20 @@ export const useAuthStore = create<AuthState>()(
             if (typeof window !== 'undefined') {
               window.location.href = '/signin';
             }
+            break;
+
+          case 'VALIDATION_FAILED':
+            console.log('🔴 VALIDATION_FAILED: 입력 검증 실패');
+            if (typeof document !== 'undefined') {
+              document.cookie = `flash-message=${encodeURIComponent(
+                JSON.stringify({
+                  type: 'error',
+                  message: '입력 정보를 확인해주세요',
+                  description: error.message || '올바른 형식으로 입력해주세요.',
+                })
+              )}; path=/; max-age=5`;
+            }
+            // 검증 실패는 로그아웃하지 않음
             break;
 
           case 'NETWORK_ERROR':
