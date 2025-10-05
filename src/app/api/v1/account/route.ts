@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 
+import { generateAccessToken, generateRefreshToken } from '@/lib/utils/jwt';
 import { supabaseBackend } from '@/lib/utils/supabase-backend';
 import { loginSchema } from '@/lib/validations/schemas';
 
@@ -25,8 +26,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           status: 400,
+          code: 'VALIDATION_FAILED',
           message: firstErrorMessage,
-          errorCode: 'VALIDATION_ERROR',
         },
         { status: 400 }
       );
@@ -45,11 +46,11 @@ export async function POST(request: NextRequest) {
     if (userError || !user) {
       return NextResponse.json(
         {
-          status: 401,
-          message: '이메일 또는 비밀번호가 올바르지 않습니다.',
-          errorCode: 'INVALID_CREDENTIALS',
+          status: 404,
+          code: 'NOT_FOUND_USER',
+          message: '존재하지 않는 계정입니다.',
         },
-        { status: 401 }
+        { status: 404 }
       );
     }
 
@@ -60,26 +61,47 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           status: 401,
-          message: '이메일 또는 비밀번호가 올바르지 않습니다.',
-          errorCode: 'INVALID_CREDENTIALS',
+          code: 'INVALID_PASSWORD',
+          message: '아이디 또는 비밀번호가 올바르지 않습니다.',
         },
         { status: 401 }
       );
     }
 
-    // 로그인 성공
-    return NextResponse.json({
-      userId: user.id,
-      nickname: user.nick_name,
-      userImg: user.profile_image || null,
+    // JWT 토큰 생성
+    const tokenPayload = {
+      userId: user.user_id.toString(),
+      email: user.email,
+      provider: user.provider || null,
+    };
+    const accessToken = generateAccessToken(tokenPayload);
+    const refreshToken = generateRefreshToken(tokenPayload);
+
+    const response = NextResponse.json({
+      accessToken,
+      provider: user.provider || null,
+      email: user.email,
+      nickName: user.nick_name,
+      userImg: user.user_img || null,
     });
+
+    // 리프레시 토큰을 HTTP-only 쿠키로 설정
+    response.cookies.set('refresh-token', refreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      maxAge: 7 * 24 * 60 * 60, // 7일
+      path: '/',
+    });
+
+    return response;
   } catch (error) {
     console.error('Login error:', error);
     return NextResponse.json(
       {
         status: 500,
+        code: 'INTERNAL_SERVER_ERROR',
         message: '서버 오류가 발생했습니다.',
-        errorCode: 'INTERNAL_SERVER_ERROR',
       },
       { status: 500 }
     );
