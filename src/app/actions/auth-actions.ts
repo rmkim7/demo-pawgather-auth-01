@@ -41,6 +41,11 @@ export type SignupResult = {
   };
 };
 
+export type LogoutState = {
+  success?: boolean;
+  error?: string;
+} | null;
+
 // 이메일 중복 체크 Server Action
 export async function checkEmailAction(
   _prevState: EmailCheckResult | undefined,
@@ -218,6 +223,58 @@ export async function signupAction(
     return {
       success: false,
       message: '서버 오류가 발생했습니다.',
+    };
+  }
+}
+
+// 로그아웃 Server Action
+export async function logoutAction(
+  _prevState: LogoutState,
+  formData: FormData
+): Promise<LogoutState> {
+  try {
+    // FormData에서 accessToken 추출
+    const accessToken = formData.get('accessToken') as string;
+
+    if (!accessToken) {
+      console.error('🔴 Access Token이 제공되지 않았습니다');
+      return {
+        error: '인증 정보가 없습니다.',
+      };
+    }
+
+    console.log('🟡 로그아웃 API 호출 시작');
+
+    // 백엔드 로그아웃 API 호출 (Authorization 헤더 포함)
+    const response = await fetch(
+      `${process.env.NEXT_PUBLIC_BASE_URL}/account`,
+      {
+        method: 'GET', // 로그아웃은 GET 요청
+        credentials: 'include', // 쿠키 포함하여 refresh token 삭제
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      }
+    );
+
+    if (!response.ok) {
+      const errorData = await response.text();
+      console.error('🔴 Logout API error:', errorData);
+      return {
+        error: '로그아웃에 실패했습니다.',
+      };
+    }
+
+    console.log('🟢 로그아웃 API 성공');
+
+    // 성공적으로 로그아웃 완료
+    return {
+      success: true,
+    };
+  } catch (error) {
+    console.error('🔴 Logout action error:', error);
+    return {
+      error: '로그아웃 중 오류가 발생했습니다.',
     };
   }
 }

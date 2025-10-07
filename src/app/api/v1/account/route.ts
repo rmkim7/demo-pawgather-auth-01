@@ -6,6 +6,7 @@ import { generateAccessToken, generateRefreshToken } from '@/lib/utils/jwt';
 import { supabaseBackend } from '@/lib/utils/supabase-backend';
 import { loginSchema } from '@/lib/validations/schemas';
 
+// 로그인 - POST 메서드
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
@@ -101,6 +102,93 @@ export async function POST(request: NextRequest) {
       {
         status: 500,
         code: 'INTERNAL_SERVER_ERROR',
+        message: '서버 오류가 발생했습니다.',
+      },
+      { status: 500 }
+    );
+  }
+}
+
+// 로그아웃 - GET 메서드
+export async function GET(request: NextRequest) {
+  try {
+    console.log('🟡 로그아웃 GET 요청 수신');
+
+    // 인증 토큰 확인
+    const authHeader = request.headers.get('Authorization');
+    if (!authHeader) {
+      console.error('🔴 Authorization 헤더 없음');
+      return NextResponse.json(
+        {
+          status: 401,
+          message: '인증이 필요합니다.',
+        },
+        { status: 401 }
+      );
+    }
+
+    // Bearer 토큰 형식 검증
+    if (!authHeader.startsWith('Bearer ')) {
+      console.error('🔴 잘못된 Authorization 헤더 형식');
+      return NextResponse.json(
+        {
+          status: 401,
+          message: '올바르지 않은 인증 형식입니다.',
+        },
+        { status: 401 }
+      );
+    }
+
+    // Access Token 추출 및 검증
+    const accessToken = authHeader.replace('Bearer ', '');
+    if (!accessToken) {
+      console.error('🔴 Access Token 없음');
+      return NextResponse.json(
+        {
+          status: 401,
+          message: '인증 토큰이 필요합니다.',
+        },
+        { status: 401 }
+      );
+    }
+
+    // 쿠키에서 리프레시 토큰 가져오기
+    const refreshToken = request.cookies.get('refresh-token')?.value;
+
+    if (!refreshToken) {
+      // 리프레시 토큰이 없어도 로그아웃은 진행 (클라이언트 정리를 위해)
+      console.warn('No refresh token found during logout');
+    } else {
+      // 추가 로직: 서버에서 refresh token 무효화
+      console.log(
+        'Invalidating refresh token:',
+        refreshToken.substring(0, 10) + '...'
+      );
+      // TODO: 실제 구현시 DB에서 refresh token 제거 또는 블랙리스트 추가
+    }
+
+    // 로그아웃 성공 응답 (API 명세서에 따라 204 상태)
+    const response = new NextResponse(null, {
+      status: 204,
+      statusText: 'No Content',
+    });
+
+    // 리프레시 토큰 쿠키 삭제
+    response.cookies.set('refresh-token', '', {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      expires: new Date(0), // 즉시 만료
+      path: '/',
+    });
+
+    console.log('🟢 로그아웃 성공');
+    return response;
+  } catch (error) {
+    console.error('Logout error:', error);
+    return NextResponse.json(
+      {
+        status: 500,
         message: '서버 오류가 발생했습니다.',
       },
       { status: 500 }
