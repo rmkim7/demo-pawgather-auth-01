@@ -43,7 +43,7 @@ export type SignupResult = {
 
 // 이메일 중복 체크 Server Action
 export async function checkEmailAction(
-  prevState: EmailCheckResult | undefined,
+  _prevState: EmailCheckResult | undefined,
   formData: FormData
 ): Promise<EmailCheckResult> {
   try {
@@ -90,7 +90,7 @@ export async function checkEmailAction(
 
 // 닉네임 중복 체크 Server Action
 export async function checkNicknameAction(
-  prevState: NicknameCheckResult | undefined,
+  _prevState: NicknameCheckResult | undefined,
   formData: FormData
 ): Promise<NicknameCheckResult> {
   try {
@@ -137,7 +137,7 @@ export async function checkNicknameAction(
 
 // 회원가입 Server Action (수동 로그인)
 export async function signupAction(
-  prevState: SignupResult | undefined,
+  _prevState: SignupResult | undefined,
   formData: FormData
 ): Promise<SignupResult> {
   try {
