@@ -31,7 +31,7 @@ export async function NaverStaticMap({
       throw new Error('주소가 제공되지 않았습니다');
     }
 
-    const geocodingUrl = `${GEOCODING_API_URL}?query=${encodeURIComponent(address)}`;
+    // const geocodingUrl = `${GEOCODING_API_URL}?query=${encodeURIComponent(address)}`;
 
     // // 디버깅: 요청 정보 출력
     // console.log('=== Geocoding API 요청 시작 ===');
