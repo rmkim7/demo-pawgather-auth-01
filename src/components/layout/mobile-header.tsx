@@ -80,7 +80,7 @@ export function MobileHeader({
 
       // 성공 메시지 표시
       toast.success('로그아웃되었습니다', {
-        description: '안전하게 로그아웃되었습니다.',
+        // description: '안전하게 로그아웃되었습니다.',
         duration: 3000,
       });
 
@@ -128,6 +128,12 @@ export function MobileHeader({
                   <Button variant="ghost" className="justify-start">
                     홈
                   </Button>
+                  <Button variant="ghost" className="justify-start">
+                    달력
+                  </Button>
+                  <Button variant="ghost" className="justify-start">
+                    목록
+                  </Button>
                   {mounted && !isUserAuthenticated && (
                     <>
                       <Button
@@ -145,9 +151,6 @@ export function MobileHeader({
                       </Button>
                     </>
                   )}
-                  <Button variant="ghost" className="justify-start">
-                    설정
-                  </Button>
                 </div>
               </nav>
             </SheetContent>
@@ -197,7 +200,7 @@ export function MobileHeader({
                 className="flex h-9 items-center space-x-1"
               >
                 <LogOut className="h-4 w-4" />
-                <span className="hidden sm:inline">
+                <span>
                   {' '}
                   {/* 작은 화면에서는 텍스트 숨김 */}
                   {logoutPending || isPending ? '로그아웃 중...' : '로그아웃'}
@@ -216,7 +219,7 @@ export function MobileHeader({
               className="flex h-9 items-center space-x-1"
             >
               <User className="h-4 w-4" />
-              <span className="hidden sm:inline">로그인</span>
+              <span>로그인</span>
             </Button>
           )}
         </div>
